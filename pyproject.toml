@@ -1,0 +1,19 @@
+[project]
+name = "bookframe"
+version = "0.1.0"
+description = "마크다운 원고와 삽화를 넘기면 책 PDF가 나오는 공통 조판기"
+requires-python = ">=3.11"
+dependencies = ["pymupdf>=1.24", "pillow>=10", "markdown-it-py>=3"]
+
+[project.scripts]
+bookframe = "bookframe.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["bookframe"]
+
+[tool.setuptools.package-data]
+bookframe = ["book.css"]
