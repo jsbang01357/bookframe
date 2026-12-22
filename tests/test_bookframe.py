@@ -28,6 +28,37 @@ def read(files, over=None):
         return structure(N, cfg, src.warn), notes, log, src.warn, cfg
 
 
+def boxkey(doc, n, k): return [float(x) for x in doc.xref_get_key(doc[n].xref, k)[1].strip("[]").split()]
+
+
+class Publish(unittest.TestCase):
+    """출판용: 인쇄 본문, 표지 펼침면, 판권지, 디자인 틀."""
+    BOOK = {"a.md": "# 저자 소개\n\n## 아무개\n\n쓴 사람.\n\n\\newpage\n\n# 목차\n\n- 하나\n- 둘\n\n# Part 1. 처음\n\n\\newpage\n\n## 1. 하나\n\n" + "글입니다.\n\n" * 60 + "![](a.png){width=100%}\n\n## 2. 둘\n\n끝입니다.\n", "a.png": png(300, 200), "cover.png": png(600, 900)}
+
+    def test_manual_toc_newpage_and_author(self):
+        S, *_ = read(self.BOOK)
+        self.assertEqual([(c["label"], c["title"]) for c in S], [("AUTHOR", "저자 소개"), ("PART 01", "처음"), ("", "하나"), ("", "둘")]); self.assertNotIn("intro", S[1])
+
+    def test_print_edition(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as o:
+            r = build(folder(d, self.BOOK), f"{o}/b.pdf", {"title": "책", "output": "print", "colophon": [["발행처", "어느 출판사"]], "figures": {"a.png": "small"}}, lambda s: None, f"{o}/c.pdf")
+            with pymupdf.open(f"{o}/b.pdf") as b:
+                self.assertEqual(b.page_count % 4, 0); self.assertEqual(b.page_count, r["pages"])
+                self.assertTrue(all(x["page"] % 2 for x in r["outline"]), r["outline"])            # 장은 모두 오른쪽 쪽
+                for x in r["outline"]: self.assertIn(x["title"].split()[-1], b[x["page"] - 1].get_text())
+                x0, y0, x1, y1 = boxkey(b, 5, "TrimBox"); self.assertAlmostEqual((x1 - x0) / 72 * 25.4, 148, 1); self.assertAlmostEqual((y1 - y0) / 72 * 25.4, 210, 1)
+                self.assertTrue(any("어느 출판사" in p.get_text() for p in b))
+            with pymupdf.open(f"{o}/c.pdf") as c:
+                x0, _, x1, _ = boxkey(c, 0, "TrimBox"); self.assertAlmostEqual((x1 - x0) / 72 * 25.4, 296 + r["spine_mm"], 1)
+            self.assertTrue(any("해상도" in w for w in r["warnings"]))
+
+    def test_templates_build_and_bad_values_refused(self):
+        for bad in ({"theme": {"template": "x"}}, {"theme": {"body_font": "x"}}, {"output": "x"}, {"print": {"bleed": 99}}, {"theme": {"gutter": 20}, "output": "print"}):
+            with self.assertRaises(config.BookError), tempfile.TemporaryDirectory() as d: build(folder(d, {"a.md": "# 장\n\n글."}), f"{d}/o.pdf", bad, lambda s: None)
+        for t in config.TEMPLATES:
+            with tempfile.TemporaryDirectory() as d: self.assertGreater(build(folder(d, {"a.md": "# 장\n\n글."}), f"{d}/o.pdf", {"theme": {"template": t}}, lambda s: None)["pages"], 1)
+
+
 class Parse(unittest.TestCase):
     def test_parts_and_specials(self):
         S, *_ = read({"a.md": "# 프롤로그\n\n여는 제목\n\n본문.\n\n# Part 1. 하나\n\n## 1. 첫 장\n\n글.\n\n# 부록 (Appendix)\n\n## 덧붙임\n\n글.\n"})

@@ -56,7 +56,8 @@ class Jobs:
 def put(root, name, data):
     name = name.replace("\\", "/"); parts = PurePosixPath(name).parts
     if not parts or name.startswith("/") or ".." in parts or ":" in parts[0] or "\0" in name: raise HTTPError(400, f"쓸 수 없는 파일 이름입니다: {name[:80]}")
-    p = root.joinpath(*parts); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(data)
+    p = root.joinpath(*parts); p.parent.mkdir(parents=True, exist_ok=True)
+    t = p.with_name(f".{uuid.uuid4().hex}.part"); t.write_bytes(data); t.replace(p)      # 조판 중인 사본(하드링크)을 건드리지 않게 갈아 끼운다
 
 
 def unzip(f, root):

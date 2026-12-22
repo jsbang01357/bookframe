@@ -14,7 +14,10 @@ NOUN_END = re.compile(r"(집중도|정도|온도|속도|농도|지도|제도|태
 PART = re.compile(r"^(?:part|파트)\s*(\d+)\s*[.:·\-–—|]?\s*(.*)$|^(?:제\s*)?(\d+)\s*부\s*[.:·\-–—|]?\s+?(.*)$", re.I)
 CHAP = re.compile(r"^(?:chapter\s*(\d+)\s*[.:·\-–—|]?|제?\s*(\d+)\s*장\s*[.:·\-–—|]?|(\d+)\.)\s*(.+)$", re.I)
 SPECIAL = [("PROLOGUE", r"프롤로그|여는\s*글|prologue"), ("PREFACE", r"머리말|서문|들어가며|들어가는\s*말|preface|introduction"),
+           ("AUTHOR", r"저자\s*소개|지은이\s*소개|작가\s*소개|about\s+the\s+authors?"),
            ("EPILOGUE", r"에필로그|맺는\s*글|epilogue"), ("AFTERWORD", r"맺음말|나가며|후기|afterword"), ]
+TOC = re.compile(r"^(목차|차례|contents|table of contents)$", re.I)
+PB = "\ue010"
 APPENDIX = re.compile(r"^(부록|appendix|appendices)\b", re.I)
 esc = html.escape
 nfc = lambda s: unicodedata.normalize("NFC", s)
@@ -70,7 +73,10 @@ class Source:
                 except UnicodeDecodeError: raise BookError(f"{p.name}: UTF-8도 CP949도 아닌 파일입니다")
         s = nfc(s).replace("\r\n", "\n").replace("\f", "")
         s = re.sub(r"\A---\n.*?\n---\n", "", s, flags=re.S)                      # YAML 머리말
+        s = re.sub(r"(?mi)^[ \t]*(?:\\(?:newpage|pagebreak|clearpage)|<!--\s*pagebreak\s*-->)[ \t]*$", f"\n{PB}\n", s)     # 손으로 넣은 쪽 나눔
         s = re.sub(r"<!--.*?-->", "", s, flags=re.S)
+        s = re.sub(r"(!\[[^\]\n]*\]\([^)\n]*\))\{[^}\n]*\}", r"\1", s)                          # pandoc 속성
+        s = re.sub(r"(?m)^(#+ .*?)\s*\{[#.][^}\n]*\}[ \t]*$", r"\1", s)
         s = re.sub(r"!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]", lambda m: f"![](<{m[1]}>)", s)  # Obsidian 그림
         s = re.sub(r"\[\[(?:[^\]|]+\|)?([^\]]+)\]\]", r"\1", s)
         s = re.sub(r"<img\b[^>]*?\bsrc=[\"']([^\"']+)[\"'][^>]*>", lambda m: f"![](<{m[1]}>)", s, flags=re.I)
@@ -151,6 +157,7 @@ def nodes_of(src, base, text, cfg, key):
         if t.type == "paragraph_open":
             parts = [re.sub(r"[ \t]*\\?\n[ \t]*", "\n", re.sub(r" {2,}\n", "\n\u2028", grp[1].content)).strip()]
             if parts[0] in cfg["drop"]: continue
+            if parts[0] == PB: B.append(("X", "pb", [])); continue
             for x in cfg["drop_tail"]:
                 if parts[0].endswith(x): parts[0] = parts[0][:-len(x)].rstrip()
             for x in cfg["split_before"]:
@@ -158,6 +165,7 @@ def nodes_of(src, base, text, cfg, key):
             for x in cfg["split_after"]:
                 parts = [q for p in parts for q in ([x, p[len(x):].lstrip()] if p.startswith(x) and p != x else [p])]
             B += [("P", p) for p in parts if p]
+        elif t.type == "heading_open" and grp[1].content.strip() in cfg["drop"]: continue
         elif t.type == "heading_open": B.append(("H", int(t.tag[1]), grp[1].content.strip().strip("#").strip()))
         else: B.append(("X", t.type, grp))
 
@@ -172,6 +180,7 @@ def nodes_of(src, base, text, cfg, key):
         if b[0] == "H": N.append(("h", b[1], re.sub(r"[*`]", "", b[2]), inline(b[2]))); continue
         if b[0] == "X":
             typ, grp = b[1], b[2]
+            if typ == "pb": N.append(("html", '<div class="pb"></div>', "pb")); continue
             if typ == "hr": N.append(("html", '<hr class="scene">', "hr")); continue
             h = tidy(MD.renderer.render(grp, MD.options, env))
             if typ in ("fence", "code_block"):
@@ -241,12 +250,18 @@ def special(t):
 
 def structure(N, cfg, warn):
     """노드 → 부·장 목록. 원고의 글은 하나도 버리지 않는다."""
+    j = 0
+    while j < len(N):                                                             # 손으로 쓴 차례는 새 차례로 갈음한다
+        if N[j][0] == "h" and TOC.match(N[j][2]):
+            k = next((x for x in range(j + 1, len(N)) if N[x][0] == "h" and N[x][1] <= N[j][1]), len(N))
+            if k > j + 1 and all(n[0] == "h" or (n[0] == "html" and n[2] in ("bullet_list_open", "ordered_list_open", "pb", "table_open", "hr")) for n in N[j + 1:k]): del N[j:k]; continue
+        j += 1
     H = [n for n in N if n[0] == "h"]; h1 = [n for n in H if n[1] == 1]; lv = cfg["chapter_level"]
     if lv == "auto":
         if any(PART.match(n[2]) for n in h1): lv = 2
         elif len(h1) == 1 and sum(n[1] == 2 for n in H) >= 2 and not special(h1[0][2]): lv = 2
         else: lv = min([n[1] for n in H], default=1)
-    S, part, cur, front = [], None, None, []
+    S, part, cur, front, absorb, merge = [], None, None, [], False, None
     if lv == 2 and len(h1) == 1 and not PART.match(h1[0][2]) and not special(h1[0][2]):
         cfg["title"] = cfg["title"] or h1[0][2]; N = [n for n in N if n is not h1[0]]
 
@@ -255,12 +270,25 @@ def structure(N, cfg, warn):
     for a, n in enumerate(N):
         if n[0] == "h" and n[1] <= lv:
             t = n[2]; sp = special(t); m = PART.match(t)
+            if n[1] < lv: absorb = False
+            elif absorb: cur["nodes"].append(("h", 1, n[2], n[3])); continue
+            if merge:                                                              # "# 프롤로그" 바로 아래 하나뿐인 장
+                m = CHAP.match(t); cur = chap(label=merge, title=m[4] if m else t); merge = None; continue
+            sub = []
+            for x in N[a + 1:]:
+                if x[0] == "h" and x[1] < lv: break
+                if x[0] == "h" and x[1] == lv: sub.append(x)
+            if sp and n[1] < lv and sub and sp[0] != "AUTHOR":
+                nx = next((x for x in N[a + 1:] if not (x[0] == "html" and x[2] == "pb")), None)
+                if len(sub) == 1 and nx is sub[0]: merge = sp[0]; part = cur = None
+                else: part = {"t": "part", "no": "", "label": sp[0], "title": sp[1] or t}; S.append(part); cur = None
+                continue
             kids = lv > 1 and n[1] < lv and next((x[1] == lv for x in N[a + 1:] if x[0] == "h" and x[1] <= lv), False)
             if sp:
                 title = sp[1]
                 if not title and a + 1 < len(N) and N[a + 1][0] == "p" and len(N[a + 1][1]) == 1 and len(N[a + 1][2]) < 40 and not END.search(N[a + 1][2]):
                     title = N[a + 1][2]; N[a + 1] = ("skip",)
-                cur = chap(label=sp[0], title=title or t, name=t if title else ""); part = None if sp[0] != "PROLOGUE" else part
+                cur = chap(label=sp[0], title=title or t, name=t if title else ""); absorb = sp[0] == "AUTHOR"; part = None if sp[0] != "PROLOGUE" else part
             elif m and (n[1] < lv or lv == 1):
                 part = {"t": "part", "no": m[1] or m[3], "title": (m[2] or m[4] or "").strip() or t}; part["label"] = f"PART {int(part['no']):02d}"; S.append(part); cur = None
             elif n[1] < lv and kids:
@@ -269,21 +297,25 @@ def structure(N, cfg, warn):
             else:
                 m = CHAP.match(t); ap = APPENDIX.match(t) or (part and part["label"] == "APPENDIX")
                 cur = chap(no=next((x for x in m.groups()[:3] if x), "").lstrip("0") if m else "", title=m[4] if m else t, part=part, appendix=bool(ap))
-        elif n[0] == "skip": continue
+        elif n[0] == "skip" or (merge and n[0] == "html" and n[2] == "pb"): continue
         elif cur is None and part is None: front.append(n)
         else:
-            if cur is None: part.setdefault("intro", []).append(n); continue
+            if cur is None:
+                if n[0] == "html" and n[2] == "pb": continue                      # 부 표지는 어차피 새 쪽이다
+                part.setdefault("intro", []).append(n); continue
             cur["nodes"].append(("h", n[1] - lv, n[2], n[3]) if n[0] == "h" else n)
     if not cfg["title"]:
         only = [c["title"] for c in S if c["t"] == "chapter" and c["title"]]
         cfg["title"] = only[0] if len(only) == 1 else "제목 없음"
         if len(only) != 1: warn.append("책 제목을 찾지 못했습니다. book.json이나 config의 title에 넣어 주세요")
     known = {re.sub(r"\s", "", x) for x in (cfg["title"], cfg["subtitle"], cfg["author"]) if x}
-    front = [n for n in front if not (n[0] == "p" and re.sub(r"\s", "", "".join(n[1])) in known)]
+    front = [n for n in front if not (n[0] == "html" and n[2] == "pb") and not (n[0] == "p" and re.sub(r"\s", "", "".join(n[1])) in known)]
     if front: S.insert(0, {"t": "chapter", "no": "", "label": "", "part": None, "title": "", "nodes": front})
     for c in S:
         if c["t"] != "chapter": continue
         k, ns = 0, c["nodes"]
+        while ns and ns[0][0] == "html" and ns[0][2] == "pb": ns.pop(0)
+        while ns and ns[-1][0] == "html" and ns[-1][2] == "pb": ns.pop()
         if not ns: warn.append(f"본문이 없는 장: {c['title']}")
         for j, n in enumerate(ns):
             if n[0] != "h": continue

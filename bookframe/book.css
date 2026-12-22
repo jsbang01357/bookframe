@@ -3,6 +3,8 @@
 @page { @bottom-center { content: counter(page); font-family: "Pretendard", sans-serif; font-size: 6.8pt; color: #999999; } }
 @page full { margin: 0; @bottom-center { content: none; } }
 @page plain { @bottom-center { content: none; } }
+.blank { page: plain; break-before: page; break-after: page; height: 10mm; }
+.pb { break-after: page; }
 
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -38,11 +40,16 @@ code { font-family: "Menlo", monospace; font-size: .82em; color: var(--navy); }
 .toc-label { color: var(--accent); font-size: 6pt; font-weight: 700; letter-spacing: .08em; width: 15mm; }
 .toc-part { background: var(--paper); border-left: 2.5px solid var(--navy); border-bottom: none; padding: 1.35mm 2.5mm; margin-top: 2mm; font-weight: 700; color: var(--navy); break-after: avoid; }
 
-.part { page: full; break-before: page; break-after: page; width: var(--pw); height: var(--ph); background: var(--paper); position: relative; padding: 40mm 18mm 0; overflow: hidden; font-family: var(--sans); text-align: left; }
-.part-big { position: absolute; top: 14mm; right: 12mm; font-size: 105pt; font-weight: 800; color: rgba(20, 35, 60, .06); line-height: 1; }
+.tight1 .toc-row { padding-top: .75mm; padding-bottom: .75mm; line-height: 1.42; }
+.tight1 .toc-part { margin-top: 1.4mm; padding-top: 1mm; padding-bottom: 1mm; }
+.tight2 .toc-row { padding-top: .5mm; padding-bottom: .5mm; line-height: 1.35; font-size: 7.3pt; }
+.tight2 .toc-part { margin-top: 1mm; padding-top: .7mm; padding-bottom: .7mm; }
+
+.part { page: full; break-before: page; break-after: page; width: var(--pw); height: var(--ph); background: var(--paper); position: relative; padding: calc(40mm + var(--bl)) calc(18mm + var(--bl)) 0; overflow: hidden; font-family: var(--sans); text-align: left; }
+.part-big { position: absolute; top: calc(14mm + var(--bl)); right: calc(12mm + var(--bl)); font-size: 105pt; font-weight: 800; color: rgba(20, 35, 60, .06); line-height: 1; }
 .part-kicker { color: var(--accent); font-size: 7.5pt; font-weight: 700; letter-spacing: .3em; }
 .part h2 { font-size: 19pt; line-height: 1.4; color: var(--navy); margin: 3mm 0 0; letter-spacing: -.02em; }
-.part-list { position: absolute; left: 18mm; right: 18mm; bottom: 26mm; border-top: 1px solid var(--line); padding-top: 4mm; }
+.part-list { position: absolute; left: calc(18mm + var(--bl)); right: calc(18mm + var(--bl)); bottom: calc(26mm + var(--bl)); border-top: 1px solid var(--line); padding-top: 4mm; }
 .body .part-list ol { list-style: none; margin: 0; padding: 0; }
 .body .part-list ol > li::before { content: none; }
 .body .part-list ol > li { font-size: 7.8pt; line-height: 1.5; color: var(--ink2); padding: 1.3mm 0; display: flex; gap: 4mm; }
@@ -56,7 +63,7 @@ code { font-family: "Menlo", monospace; font-size: .82em; color: var(--navy); }
 .ch-head h2 { font-size: 15pt; line-height: 1.42; color: var(--navy); margin: 0; letter-spacing: -.02em; font-weight: 800; }
 .sp-label { color: var(--accent); font-size: 6.5pt; font-weight: 700; letter-spacing: .3em; margin-bottom: 3mm; }
 
-.body p { margin: 0 0 .62em; orphans: 2; widows: 2; }
+.body p { text-wrap: pretty; margin: 0 0 .62em; orphans: 2; widows: 2; }
 .body p.lines { text-align: left; }
 .body h3 a, .body h4 a, .body h5 a { color: inherit; }
 .body h4 { font-family: var(--sans); font-size: 9.1pt; line-height: 1.5; color: var(--navy); font-weight: 700; margin: 1.5em 0 .6em; text-align: left; break-after: avoid; }
@@ -73,7 +80,7 @@ code { font-family: "Menlo", monospace; font-size: .82em; color: var(--navy); }
 .body ol > li::before { content: counter(n); position: absolute; left: 0; top: .12em; font-family: var(--sans); font-weight: 700; font-size: .9em; color: var(--accent); }
 blockquote { margin: 1.1em 0; padding: .4mm 0 .4mm 4mm; border-left: 2px solid var(--accent); color: var(--navy); }
 .body blockquote p { margin: 0 0 .4em; }
-hr.scene { break-before: avoid; border: 0; text-align: center; margin: 1.6em 0; }
+hr.scene { break-before: avoid; border: 0; text-align: center; margin: 1.4em 0 1em; }
 hr.scene::before { content: "* * *"; color: var(--faint); letter-spacing: .4em; }
 
 figure { margin: 1.2em 0 1.4em; break-inside: avoid; text-align: center; }
@@ -103,3 +110,57 @@ sup.fn { font-family: var(--sans); font-size: .62em; color: var(--accent); line-
 .notes { margin-top: 2.2em; border-top: 1px solid var(--line); padding-top: 2.4mm; font-size: 7.4pt; line-height: 1.6; color: var(--ink2); text-align: left; }
 .notes p { margin: 0 0 .3em; padding-left: 5mm; text-indent: -5mm; overflow-wrap: anywhere; }
 .notes b { display: inline-block; width: 5mm; text-indent: 0; color: var(--accent); font-family: var(--sans); }
+
+.tp-ed { margin-top: 3mm; font-size: 7.4pt; color: var(--muted); }
+.colophon { page: plain; break-before: page; height: calc(var(--th) - 1mm); display: flex; align-items: flex-end; font-family: var(--sans); text-align: left; }
+.colophon > div { width: 100%; border-top: 1.5px solid var(--navy); padding-top: 4mm; }
+.colophon h2 { font-size: 11pt; margin: 0; color: var(--navy); }
+.colophon .co-sub { font-size: 7.6pt; color: var(--muted); margin: 1mm 0 0; }
+.colophon table { margin: 5mm 0 4mm; font-size: 7.4pt; }
+.colophon th { background: none; color: var(--muted); font-weight: 600; width: 22mm; padding: .7mm 0; vertical-align: top; }
+.colophon td, .colophon td:first-child { border: 0; padding: .7mm 0; color: var(--ink2); font-weight: 400; }
+.colophon .co-c { font-size: 6.8pt; line-height: 1.6; color: var(--muted); margin: 0; }
+
+/* 문학: 명조 제목, 들여쓰기 문단 */
+.t-literary .titlepage, .t-literary .part, .t-literary .ch-head, .t-literary .toc h2, .t-literary .body h3, .t-literary .body h4 { font-family: var(--serif); }
+.t-literary .titlepage { text-align: center; padding-top: 42mm; }
+.t-literary .titlepage h1 { font-weight: 700; font-size: 21pt; }
+.t-literary .tp-rule { margin: 9mm auto 6mm; height: 1px; }
+.t-literary .part { text-align: center; background: #fff; padding-top: calc(70mm + var(--bl)); }
+.t-literary .part-big, .t-literary .part-list { display: none; }
+.t-literary .ch-head { text-align: center; margin: 14mm 0 16mm; }
+.t-literary .ch-kicker { justify-content: center; }
+.t-literary .ch-badge { background: none; color: var(--accent); padding: 0; font-size: 7pt; letter-spacing: .2em; }
+.t-literary .ch-part { display: none; }
+.t-literary .ch-head h2 { font-weight: 700; font-size: 14.5pt; }
+.t-literary .body p { margin: 0; text-indent: 1em; }
+.t-literary .body .ch-head + p, .t-literary .body h3 + p, .t-literary .body blockquote p, .t-literary .body li p, .t-literary .body .notes p { text-indent: 0; }
+.t-literary .body p.lines { text-indent: 0; margin: .7em 0; }
+.t-literary .body h3 { border: 0; padding: 0; text-align: center; font-size: 10.6pt; }
+.t-literary .toc-part { background: none; border-left: 0; border-bottom: 1px solid var(--line); }
+.t-literary figure img { border: 0; border-radius: 0; }
+
+/* 실용서: 색면 장 머리 */
+.t-practical .ch-head { background: var(--navy); color: #fff; padding: 9mm 7mm 8mm; margin: 0 0 8mm; border-radius: 1.2mm; }
+.t-practical .ch-head h2 { color: #fff; font-size: 16pt; }
+.t-practical .ch-badge { background: var(--accent); }
+.t-practical .ch-part, .t-practical .sp-label { color: rgba(255,255,255,.75); }
+.t-practical .part { background: var(--navy); }
+.t-practical .part h2, .t-practical .part-big { color: #fff; }
+.t-practical .part-big { opacity: .1; }
+.t-practical .part-kicker, .t-practical .body .part-list li span { color: #fff; opacity: .7; }
+.t-practical .body .part-list ol > li { color: #fff; }
+.t-practical .part-list { border-top-color: rgba(255,255,255,.3); }
+.t-practical .body h3 { background: var(--paper); border-left-width: 4px; padding: 1.6mm 3mm; }
+.t-practical blockquote { background: var(--paper); border-left-width: 4px; padding: 3mm 4mm; }
+
+/* 인문·학술: 절제된 흑백 */
+.t-academic .ch-head { border-bottom: 1px solid var(--navy); padding-bottom: 5mm; }
+.t-academic .ch-badge { background: none; color: var(--accent); padding: 0; }
+.t-academic .part { background: #fff; }
+.t-academic .part::before { content: ""; position: absolute; left: calc(18mm + var(--bl)); top: calc(33mm + var(--bl)); width: 20mm; height: 1.5px; background: var(--navy); }
+.t-academic .body h3 { border: 0; padding: 0; }
+.t-academic blockquote { border: 0; padding: 0 6mm; font-size: .94em; }
+.t-academic .toc-part { background: none; border-left: 0; border-bottom: 1px solid var(--line); }
+.t-academic .body ul > li::before { background: var(--ink2); width: 1.1mm; height: 1.1mm; }
+.t-academic figure img { border-radius: 0; }
